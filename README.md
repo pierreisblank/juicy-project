@@ -14,7 +14,6 @@ Built with Next.js and Postgres.
 | --- | --- | --- |
 | `/` | everyone | Hero and tools grid |
 | `/tools`, `/tools/<bot>` | everyone / members with access | Tool list, each bot's status and reports |
-| `/about`, `/contact` | everyone | Info pages |
 | `/login` | everyone | Log in |
 | `/admin` | admins | Members, roles, tool access, passwords |
 | `/admin/tools` | admins | Add/edit bots and links, make bot keys |

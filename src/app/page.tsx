@@ -15,7 +15,6 @@ export default async function Home() {
           <p>Welcome back, {user.name}. Your Discord bots, their live reports, and payroll, all in one place.</p>
           <div className="actions">
             <Link href="/tools" className="btn large">Explore tools</Link>
-            <Link href="/about" className="btn ghost large">About us</Link>
           </div>
         </div>
       </section>
