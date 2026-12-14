@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ToolsGrid } from "@/components/ToolsGrid";
-import { currentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,17 +11,17 @@ const FEATURES = [
 ];
 
 export default async function Home() {
-  const user = await currentUser();
+  const user = await requireUser();
   return (
     <>
       <section className="hero">
         <div className="container">
           <span className="eyebrow"><span className="dot" aria-hidden /> Bots, reports and payroll in one place</span>
           <h1><span className="grad-text">Juicy</span> Management</h1>
-          <p>The home for our Discord bots, their live reports, and payroll. Log in to open the tools you have access to.</p>
+          <p>Welcome back, {user.name}. Your Discord bots, their live reports, and payroll, all in one place.</p>
           <div className="actions">
             <Link href="/tools" className="btn large">Explore tools</Link>
-            {user ? <Link href="/about" className="btn ghost large">About us</Link> : <Link href="/login" className="btn ghost large">Log in</Link>}
+            <Link href="/about" className="btn ghost large">About us</Link>
           </div>
         </div>
       </section>

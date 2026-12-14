@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { canOpen, getTool, toolStatus } from "@/lib/tools";
 
@@ -14,7 +14,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   if (!tool) notFound();
   if (tool.kind === "payroll") redirect("/payroll");
 
-  const user = await currentUser();
+  const user = await requireUser();
   if (!(await canOpen(user, tool))) {
     return (
       <div className="container auth-box">

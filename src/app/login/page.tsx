@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { LoginForm } from "./LoginForm";
 
 export const metadata = { title: "Log in" };
@@ -8,12 +9,19 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { next } = await searchParams;
   if (await currentUser()) redirect(next || "/");
   return (
-    <div className="auth-wrap"><div className="container auth-box">
-      <div className="panel">
-        <h2>Log in to Juicy Management</h2>
-        <LoginForm next={next || "/"} />
-        <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }}>Accounts are created by an admin.</p>
+    <div className="login-landing">
+      <div className="corner"><ThemeToggle /></div>
+      <div className="login-card">
+        <div className="brand">
+          <h1><span className="grad-text">Juicy</span> Management</h1>
+          <p>Bots, reports and payroll in one place.</p>
+        </div>
+        <div className="panel">
+          <h2>Log in</h2>
+          <LoginForm next={next || "/"} />
+          <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }}>Accounts are created by an admin.</p>
+        </div>
       </div>
-    </div></div>
+    </div>
   );
 }

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
+import { cookies } from "next/headers";
 import { currentUser } from "@/lib/auth";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { logout } from "./actions";
 
 export const metadata: Metadata = {
@@ -11,8 +13,19 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser().catch(() => null);
+  const theme = (await cookies()).get("jm_theme")?.value === "light" ? "light" : "dark";
+  if (!user) {
+    // Logged-out visitors only ever see the login screen.
+    return (
+      <html lang="en" data-theme={theme}>
+        <body>
+          <main>{children}</main>
+        </body>
+      </html>
+    );
+  }
   return (
-    <html lang="en">
+    <html lang="en" data-theme={theme}>
       <body>
         <header className="nav">
           <div className="container nav-inner">
@@ -22,19 +35,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/tools">Tools</Link>
               <Link href="/about">About</Link>
               <Link href="/contact">Contact</Link>
-              {user?.role === "admin" && <Link href="/admin">Admin</Link>}
+              {user.role === "admin" && <Link href="/admin">Admin</Link>}
             </nav>
             <div className="nav-right">
-              {user ? (
-                <>
-                  <span className="pill" title={user.email}>{user.name} · {user.role}</span>
-                  <form action={logout}>
-                    <button className="btn small ghost" type="submit">Log out</button>
-                  </form>
-                </>
-              ) : (
-                <Link href="/login" className="btn small">Log in</Link>
-              )}
+              <ThemeToggle />
+              <span className="pill" title={user.email}>{user.name} · {user.role}</span>
+              <form action={logout}>
+                <button className="btn small ghost" type="submit">Log out</button>
+              </form>
             </div>
           </div>
         </header>

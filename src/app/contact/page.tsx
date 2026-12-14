@@ -1,6 +1,8 @@
+import { requireUser } from "@/lib/auth";
 export const metadata = { title: "Contact" };
 
-export default function Contact() {
+export default async function Contact() {
+  await requireUser();
   return (
     <div className="container" style={{ maxWidth: 760 }}>
       <div className="page-head">
