@@ -4,20 +4,14 @@ import { requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-const FEATURES = [
-  { icon: "🤖", title: "Discord bots", text: "Every bot gets its own page and a live Online / Offline light." },
-  { icon: "📣", title: "Live reports", text: "Bots post updates and reports here the moment they happen." },
-  { icon: "💵", title: "Payroll in minutes", text: "Set rates and deductions once, then make payslips each cutoff." },
-];
-
 export default async function Home() {
   const user = await requireUser();
   return (
     <>
       <section className="hero">
         <div className="container">
-          <span className="eyebrow"><span className="dot" aria-hidden /> Bots, reports and payroll in one place</span>
-          <h1><span className="grad-text">Juicy</span> Management</h1>
+          <h1 className="sr-only">Juicy Management</h1>
+          <img className="hero-logo" src="/logo-mark.png" alt="Juicy Marketing & Management" width={477} height={317} />
           <p>Welcome back, {user.name}. Your Discord bots, their live reports, and payroll, all in one place.</p>
           <div className="actions">
             <Link href="/tools" className="btn large">Explore tools</Link>
@@ -25,17 +19,6 @@ export default async function Home() {
           </div>
         </div>
       </section>
-      <div className="container">
-        <div className="features">
-          {FEATURES.map((f) => (
-            <div className="feature" key={f.title}>
-              <div className="ficon" aria-hidden>{f.icon}</div>
-              <h3>{f.title}</h3>
-              <p>{f.text}</p>
-            </div>
-          ))}
-        </div>
-      </div>
       <section className="block">
         <div className="container">
           <h2>Tools</h2>
