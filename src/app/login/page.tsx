@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="login-card">
         <div className="brand">
           <h1 className="sr-only">Juicy Management</h1>
-          <img src="/logo-mark.png" alt="Juicy Marketing & Management" width={477} height={317} />
+          <img src="/logo-mark.svg" alt="Juicy Marketing & Management" width={477} height={317} />
           <p>Bots, reports and payroll in one place.</p>
         </div>
         <div className="panel">
