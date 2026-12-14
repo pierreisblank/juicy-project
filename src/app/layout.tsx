@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import "./globals.css";
+import { currentUser } from "@/lib/auth";
+import { logout } from "./actions";
+
+export const metadata: Metadata = {
+  title: { default: "Juicy Management", template: "%s · Juicy Management" },
+  description: "Juicy Management: one home for our Discord bots, reports and payroll.",
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const user = await currentUser().catch(() => null);
+  return (
+    <html lang="en">
+      <body>
+        <header className="nav">
+          <div className="container nav-inner">
+            <Link href="/" className="logo">Juicy Management</Link>
+            <nav className="nav-links">
+              <Link href="/">Home</Link>
+              <Link href="/tools">Tools</Link>
+              <Link href="/about">About</Link>
+              <Link href="/contact">Contact</Link>
+              {user?.role === "admin" && <Link href="/admin">Admin</Link>}
+            </nav>
+            <div className="nav-right">
+              {user ? (
+                <>
+                  <span className="pill" title={user.email}>{user.name} · {user.role}</span>
+                  <form action={logout}>
+                    <button className="btn small ghost" type="submit">Log out</button>
+                  </form>
+                </>
+              ) : (
+                <Link href="/login" className="btn small">Log in</Link>
+              )}
+            </div>
+          </div>
+        </header>
+        <main>{children}</main>
+        <footer className="site">
+          <div className="container">
+            <span>© 2026 Juicy Management</span>
+            <span>
+              <Link href="/tools">Tools</Link>
+              <Link href="/about">About</Link>
+              <Link href="/contact">Contact</Link>
+            </span>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}
