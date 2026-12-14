@@ -8,7 +8,7 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <form action={action} className="stack">
       <input type="hidden" name="next" value={next} />
-      <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+      <label>Username<input name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required /></label>
       <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
       {state?.error && <p className="error">{state.error}</p>}
       <button className="btn" type="submit" disabled={pending}>{pending ? "Logging in…" : "Log in"}</button>

@@ -34,8 +34,8 @@ export function NewUserForm() {
     <form action={action} className="stack">
       <div className="row">
         <label>Name<input name="name" required /></label>
-        <label>Email<input name="email" type="email" required /></label>
-        <label>Temporary password<input name="password" type="text" minLength={8} required /></label>
+        <label>Username<input name="username" required autoCapitalize="none" pattern="[A-Za-z0-9._-]{2,32}" title="2–32 letters, numbers, dots, dashes or underscores" /></label>
+        <label>Temporary password<input name="password" type="text" minLength={6} required /></label>
         <label style={{ flex: "0 0 140px" }}>Role
           <select name="role" defaultValue="member"><option value="member">Member</option><option value="admin">Admin</option></select>
         </label>
@@ -51,7 +51,7 @@ export function ResetPasswordForm({ id }: { id: number }) {
   return (
     <form action={action} className="row" style={{ alignItems: "center" }}>
       <input type="hidden" name="id" value={id} />
-      <input name="password" placeholder="New password" minLength={8} style={{ width: 150 }} required />
+      <input name="password" placeholder="New password" minLength={6} style={{ width: 150 }} required />
       <button className="btn small ghost" disabled={pending}>Set</button>
       {s?.error && <span className="error">{s.error}</span>}
       {s?.ok && <span style={{ color: "var(--ok)" }}>{s.ok}</span>}

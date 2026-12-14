@@ -8,13 +8,13 @@ import { NewUserForm, ResetPasswordForm } from "./forms";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin" };
 
-type Row = { id: number; name: string; email: string; role: string; tool_ids: number[] };
+type Row = { id: number; name: string; username: string; role: string; tool_ids: number[] };
 
 export default async function AdminPage() {
   const me = await requireAdmin();
   const [users, tools] = await Promise.all([
     query<Row>(`
-      SELECT u.id, u.name, u.email, u.role, COALESCE(array_agg(a.tool_id) FILTER (WHERE a.tool_id IS NOT NULL), '{}') AS tool_ids
+      SELECT u.id, u.name, u.username, u.role, COALESCE(array_agg(a.tool_id) FILTER (WHERE a.tool_id IS NOT NULL), '{}') AS tool_ids
       FROM users u LEFT JOIN tool_access a ON a.user_id = u.id
       GROUP BY u.id ORDER BY u.role, u.name`),
     listTools(),
@@ -39,7 +39,7 @@ export default async function AdminPage() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td><strong>{u.name}</strong><br /><span style={{ color: "var(--muted)" }}>{u.email}</span></td>
+                  <td><strong>{u.name}</strong><br /><span style={{ color: "var(--muted)" }}>@{u.username}</span></td>
                   <td>
                     <form action={setRole} className="row" style={{ gap: 6 }}>
                       <input type="hidden" name="id" value={u.id} />

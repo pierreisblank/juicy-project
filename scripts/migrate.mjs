@@ -100,6 +100,10 @@ const migrations = [
       VALUES ('payroll', 'Payroll Maker', 'Create payslips and payroll runs with configurable deductions.', '💵', 'payroll', true);
     `,
   },
+  {
+    id: "002_username",
+    sql: `ALTER TABLE users RENAME COLUMN email TO username;`,
+  },
 ];
 
 async function main() {
@@ -121,21 +125,26 @@ async function main() {
     }
   }
 
-  const admins = await client.query(`SELECT 1 FROM users WHERE role = 'admin' LIMIT 1`);
-  if (admins.rowCount === 0) {
-    const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-    const password = process.env.ADMIN_PASSWORD;
-    if (email && password) {
-      const hash = await bcrypt.hash(password, 12);
-      await client.query(
-        `INSERT INTO users (email, name, password_hash, role) VALUES ($1, $2, $3, 'admin')
-         ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash`,
-        [email, process.env.ADMIN_NAME || "Admin", hash],
-      );
-      console.log(`Created admin account ${email}`);
-    } else {
-      console.warn("No admin exists yet. Set ADMIN_EMAIL and ADMIN_PASSWORD to create one.");
-    }
+  // Make sure the configured admin account exists (created once; change its password later from the Admin page).
+  const username = (process.env.ADMIN_USERNAME || process.env.ADMIN_EMAIL)?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (username && password) {
+    const hash = await bcrypt.hash(password, 12);
+    const res = await client.query(
+      `INSERT INTO users (username, name, password_hash, role) VALUES ($1, $2, $3, 'admin') ON CONFLICT (username) DO NOTHING`,
+      [username, process.env.ADMIN_NAME || "Admin", hash],
+    );
+    if (res.rowCount) console.log(`Created admin account ${username}`);
+  } else {
+    const admins = await client.query(`SELECT 1 FROM users WHERE role = 'admin' LIMIT 1`);
+    if (admins.rowCount === 0) console.warn("No admin exists yet. Set ADMIN_USERNAME and ADMIN_PASSWORD to create one.");
+  }
+
+  // Optionally remove an old starter account, e.g. ADMIN_REMOVE=admin@juicy.local
+  const remove = process.env.ADMIN_REMOVE?.trim().toLowerCase();
+  if (remove && remove !== username) {
+    const del = await client.query(`DELETE FROM users WHERE username = $1`, [remove]);
+    if (del.rowCount) console.log(`Removed account ${remove}`);
   }
   await client.end();
 }

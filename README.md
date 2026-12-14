@@ -36,7 +36,7 @@ See `.env.example`.
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string |
 | `AUTH_SECRET` | Long random string for login sessions (`openssl rand -base64 48`) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | First admin account, created on first start if no admin exists |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Admin account, created on start if that username doesn't exist yet | |
 
 ## Run locally
 
@@ -52,7 +52,7 @@ npm run dev
 
 1. New Railway project → **Deploy from GitHub repo** → this repo.
 2. In the same project add **Postgres**.
-3. On the website service set variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `AUTH_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+3. On the website service set variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `AUTH_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`.
 4. Settings → Networking → **Generate domain**.
 
 Tables are created automatically on each start (`scripts/migrate.mjs`). Bots go in the same project as their own services.

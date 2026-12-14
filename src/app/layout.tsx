@@ -39,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </nav>
             <div className="nav-right">
               <ThemeToggle />
-              <span className="pill" title={user.email}>{user.name} · {user.role}</span>
+              <span className="pill" title={"@" + user.username}>{user.name} · {user.role}</span>
               <form action={logout}>
                 <button className="btn small ghost" type="submit">Log out</button>
               </form>

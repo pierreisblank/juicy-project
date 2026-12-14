@@ -12,20 +12,20 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
 const NewUser = z.object({
   name: z.string().min(1, "Name is required"),
-  email: z.string().email("Enter a valid email"),
-  password: z.string().min(8, "Password needs at least 8 characters"),
+  username: z.string().regex(/^[a-z0-9._-]{2,32}$/, "Username: 2–32 letters, numbers, dots, dashes or underscores"),
+  password: z.string().min(6, "Password needs at least 6 characters"),
   role: z.enum(["admin", "member"]),
 });
 
 export async function createUser(_prev: unknown, fd: FormData) {
   await requireAdmin();
-  const parsed = NewUser.safeParse({ name: str(fd, "name"), email: str(fd, "email").toLowerCase(), password: str(fd, "password"), role: str(fd, "role") });
+  const parsed = NewUser.safeParse({ name: str(fd, "name"), username: str(fd, "username").toLowerCase(), password: str(fd, "password"), role: str(fd, "role") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { name, email, password, role } = parsed.data;
+  const { name, username, password, role } = parsed.data;
   try {
-    await query(`INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4)`, [name, email, await hashPassword(password), role]);
+    await query(`INSERT INTO users (name, username, password_hash, role) VALUES ($1,$2,$3,$4)`, [name, username, await hashPassword(password), role]);
   } catch (e: unknown) {
-    if ((e as { code?: string }).code === "23505") return { error: "That email already has an account." };
+    if ((e as { code?: string }).code === "23505") return { error: "That username is taken." };
     throw e;
   }
   revalidatePath("/admin");
@@ -45,7 +45,7 @@ export async function resetPassword(_prev: unknown, fd: FormData) {
   await requireAdmin();
   const id = Number(fd.get("id"));
   const password = str(fd, "password");
-  if (password.length < 8) return { error: "At least 8 characters." };
+  if (password.length < 6) return { error: "At least 6 characters." };
   await query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [await hashPassword(password), id]);
   return { ok: "Password changed." };
 }

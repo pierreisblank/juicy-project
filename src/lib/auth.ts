@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 import { one } from "./db";
 
 export type Role = "admin" | "member";
-export type User = { id: number; email: string; name: string; role: Role };
+export type User = { id: number; username: string; name: string; role: Role };
 
 const COOKIE = "jm_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
@@ -21,10 +21,10 @@ export async function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
 }
 
-export async function verifyLogin(email: string, password: string): Promise<User | null> {
+export async function verifyLogin(username: string, password: string): Promise<User | null> {
   const row = await one<User & { password_hash: string }>(
-    `SELECT id, email, name, role, password_hash FROM users WHERE email = $1`,
-    [email.trim().toLowerCase()],
+    `SELECT id, username, name, role, password_hash FROM users WHERE username = $1`,
+    [username.trim().toLowerCase()],
   );
   if (!row) {
     await bcrypt.compare(password, "$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinva");
@@ -32,7 +32,7 @@ export async function verifyLogin(email: string, password: string): Promise<User
   }
   const ok = await bcrypt.compare(password, row.password_hash);
   if (!ok) return null;
-  return { id: row.id, email: row.email, name: row.name, role: row.role };
+  return { id: row.id, username: row.username, name: row.name, role: row.role };
 }
 
 export async function startSession(userId: number) {
@@ -65,7 +65,7 @@ export async function currentUser(): Promise<User | null> {
     const { payload } = await jwtVerify(token, secret());
     const id = Number(payload.sub);
     if (!id) return null;
-    return await one<User>(`SELECT id, email, name, role FROM users WHERE id = $1`, [id]);
+    return await one<User>(`SELECT id, username, name, role FROM users WHERE id = $1`, [id]);
   } catch {
     return null;
   }
