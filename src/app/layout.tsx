@@ -29,7 +29,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="nav">
           <div className="container nav-inner">
-            <Link href="/" className="logo"><img src="/logo.svg" alt="" />Juicy Management</Link>
             <nav className="nav-links">
               <Link href="/">Home</Link>
               <Link href="/tools">Tools</Link>
