@@ -132,6 +132,13 @@ const migrations = [
       ON CONFLICT (slug) DO NOTHING;
     `,
   },
+  {
+    id: "004_chatter_role",
+    sql: `
+      ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+      ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','member','chatter'));
+    `,
+  },
 ];
 
 async function main() {

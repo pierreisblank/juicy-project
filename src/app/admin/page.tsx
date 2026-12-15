@@ -3,18 +3,18 @@ import { query } from "@/lib/db";
 import { listTools } from "@/lib/tools";
 import { deleteUser, setAccess, setRole } from "./actions";
 import { AdminTabs } from "./AdminTabs";
-import { NewUserForm, ResetPasswordForm } from "./forms";
+import { DiscordIdForm, NewUserForm, ResetPasswordForm } from "./forms";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin" };
 
-type Row = { id: number; name: string; username: string; role: string; tool_ids: number[] };
+type Row = { id: number; name: string; username: string; role: string; discord_id: string | null; tool_ids: number[] };
 
 export default async function AdminPage() {
   const me = await requireAdmin();
   const [users, tools] = await Promise.all([
     query<Row>(`
-      SELECT u.id, u.name, u.username, u.role, COALESCE(array_agg(a.tool_id) FILTER (WHERE a.tool_id IS NOT NULL), '{}') AS tool_ids
+      SELECT u.id, u.name, u.username, u.role, u.discord_id, COALESCE(array_agg(a.tool_id) FILTER (WHERE a.tool_id IS NOT NULL), '{}') AS tool_ids
       FROM users u LEFT JOIN tool_access a ON a.user_id = u.id
       GROUP BY u.id ORDER BY u.role, u.name`),
     listTools(),
@@ -35,7 +35,7 @@ export default async function AdminPage() {
         <h2>Members</h2>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Role</th><th>Tool access</th><th>Password</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Role</th><th>Discord ID</th><th>Tool access</th><th>Password</th><th></th></tr></thead>
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
@@ -44,11 +44,12 @@ export default async function AdminPage() {
                     <form action={setRole} className="row" style={{ gap: 6 }}>
                       <input type="hidden" name="id" value={u.id} />
                       <select name="role" defaultValue={u.role} disabled={u.id === me.id}>
-                        <option value="member">Member</option><option value="admin">Admin</option>
+                        <option value="chatter">Chatter</option><option value="member">Member</option><option value="admin">Admin</option>
                       </select>
                       {u.id !== me.id && <button className="btn small ghost">Save</button>}
                     </form>
                   </td>
+                  <td><DiscordIdForm id={u.id} discordId={u.discord_id} /></td>
                   <td>
                     {u.role === "admin" ? (
                       <span style={{ color: "var(--muted)" }}>All tools</span>

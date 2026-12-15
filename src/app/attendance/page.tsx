@@ -5,12 +5,12 @@ import {
   displayName, fmtDateTime, fmtDay, fmtDuration, fmtTime, hours, linkedDiscordId, listChatters, listShifts, openShifts,
   readFilters, toLocalInput, type Shift,
 } from "@/lib/attendance";
-import { closeShift, deleteShift, editShift, linkChatter } from "./actions";
+import { closeShift, linkChatter } from "./actions";
+import { MemberLog, ShiftTable, qs, type SP } from "@/components/Attendance";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Chatter Attendance" };
 
-type SP = { tab?: string; from?: string; to?: string; who?: string; error?: string };
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
@@ -35,12 +35,6 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       {tab === "chatters" ? <Chatters /> : isAdmin ? <AdminLog sp={sp} /> : <MemberLog sp={sp} user={user} />}
     </div>
   );
-}
-
-function qs(f: { from: string; to: string; who: string }) {
-  const p = new URLSearchParams({ from: f.from, to: f.to });
-  if (f.who) p.set("who", f.who);
-  return p.toString();
 }
 
 function totalsByChatter(shifts: Shift[]) {
@@ -143,102 +137,6 @@ async function AdminLog({ sp }: { sp: SP }) {
   );
 }
 
-async function MemberLog({ sp, user }: { sp: SP; user: User }) {
-  const discordId = await linkedDiscordId(user);
-  if (!discordId) {
-    return (
-      <div className="empty">
-        Your Discord account isn&apos;t linked to your login yet. Clock in once with <code>/clockin</code> in Discord, then ask an admin to link you.
-      </div>
-    );
-  }
-  const f = readFilters(sp);
-  const [shifts, open] = await Promise.all([listShifts(f, discordId), openShifts(discordId)]);
-  const total = shifts.reduce((n, s) => n + s.seconds, 0);
-  return (
-    <>
-      <div className="panel">
-        <h2>Your status</h2>
-        {open[0] ? (
-          <p style={{ margin: 0 }}><span className="status online">On the clock</span> since {fmtDateTime(open[0].clock_in)} ({fmtDuration(open[0].seconds)} so far)</p>
-        ) : (
-          <p style={{ margin: 0 }}><span className="status">Clocked out</span></p>
-        )}
-      </div>
-      <div className="panel">
-        <form className="row" method="get" action="/attendance">
-          <label style={{ flex: "0 0 170px" }}>From<input type="date" name="from" defaultValue={f.from} /></label>
-          <label style={{ flex: "0 0 170px" }}>To<input type="date" name="to" defaultValue={f.to} /></label>
-          <button className="btn">Show</button>
-          <a className="btn ghost" href={`/attendance/export?${qs(f)}`}>Download CSV</a>
-        </form>
-        <p style={{ margin: "16px 0 0" }}>
-          <strong>{fmtDuration(total)}</strong> over {shifts.length} shift{shifts.length === 1 ? "" : "s"} ({hours(total)} hours).
-        </p>
-      </div>
-      <div className="panel">
-        <h2>Your shifts</h2>
-        <ShiftTable shifts={shifts} />
-      </div>
-    </>
-  );
-}
-
-function ShiftTable({ shifts, admin = false, back = "/attendance" }: { shifts: Shift[]; admin?: boolean; back?: string }) {
-  if (shifts.length === 0) return <div className="empty">No shifts in these dates.</div>;
-  return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Date</th>{admin && <th>Chatter</th>}<th>Clock in</th><th>Clock out</th><th className="num">Time</th>{admin && <th></th>}</tr>
-        </thead>
-        <tbody>
-          {shifts.map((s) => (
-            <tr key={s.id}>
-              <td>{fmtDay(s.clock_in)}</td>
-              {admin && <td><strong>{displayName(s)}</strong>{s.linked_name && <><br /><span style={{ color: "var(--muted)" }}>{s.discord_name}</span></>}</td>}
-              <td>{fmtTime(s.clock_in)}</td>
-              <td>
-                {s.clock_out ? (
-                  <>
-                    {fmtTime(s.clock_out)}
-                    {fmtDay(s.clock_out) !== fmtDay(s.clock_in) && <><br /><small style={{ color: "var(--muted)" }}>{fmtDay(s.clock_out)}</small></>}
-                    {s.closed_by === "admin" && <><br /><small style={{ color: "var(--muted)" }}>set by admin</small></>}
-                  </>
-                ) : (
-                  <span className="status online">On the clock</span>
-                )}
-              </td>
-              <td className="num">{fmtDuration(s.seconds)}</td>
-              {admin && (
-                <td>
-                  <details>
-                    <summary className="linkbtn">Edit</summary>
-                    <form action={editShift} className="stack" style={{ marginTop: 8, minWidth: 220 }}>
-                      <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="back" value={back} />
-                      <label>Clock in<input type="datetime-local" name="clock_in" defaultValue={toLocalInput(s.clock_in)} required /></label>
-                      <label>Clock out<input type="datetime-local" name="clock_out" defaultValue={s.clock_out ? toLocalInput(s.clock_out) : ""} /></label>
-                      <div className="row" style={{ alignItems: "center" }}>
-                        <button className="btn small">Save</button>
-                      </div>
-                    </form>
-                    <form action={deleteShift} style={{ marginTop: 8 }}>
-                      <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="back" value={back} />
-                      <button className="linkbtn">Delete shift</button>
-                    </form>
-                  </details>
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 async function Chatters() {
   const [chatters, members] = await Promise.all([
     listChatters(),
@@ -248,7 +146,7 @@ async function Chatters() {
     <div className="panel">
       <h2>Chatters</h2>
       <p style={{ marginTop: 0, color: "var(--muted)" }}>
-        Everyone who has used <code>/clockin</code>. Link a chatter to their login so they can see their own shifts. Linked chatters show by their site name.
+        Everyone who has clocked in. Only members with a Discord ID (set under Admin → Members, or linked here) can use the bot.
       </p>
       {chatters.length === 0 ? (
         <div className="empty">Nobody has clocked in yet.</div>

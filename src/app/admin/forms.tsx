@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { createTool, createUser, resetPassword, rotateKey, updateTool } from "./actions";
+import { createTool, createUser, resetPassword, rotateKey, setDiscordId, updateTool } from "./actions";
 
-type State = { error?: string; ok?: string; key?: string | null; slug?: string } | undefined;
+type State = { error?: string; ok?: string; key?: string | null; slug?: string; values?: Record<string, string> } | undefined;
 
 function Msg({ s }: { s: State }) {
   if (!s) return null;
@@ -30,17 +30,22 @@ export function KeyNotice({ k }: { k: string }) {
 
 export function NewUserForm() {
   const [s, action, pending] = useActionState(createUser as (p: State, f: FormData) => Promise<State>, undefined);
+  const v = s?.values ?? {};
   return (
     <form action={action} className="stack">
-      <div className="row">
-        <label>Name<input name="name" required /></label>
-        <label>Username<input name="username" required autoCapitalize="none" pattern="[A-Za-z0-9._-]{2,32}" title="2–32 letters, numbers, dots, dashes or underscores" /></label>
-        <label>Temporary password<input name="password" type="text" minLength={6} required /></label>
+      <div className="row" key={JSON.stringify(v)}>
+        <label>Name<input name="name" defaultValue={v.name} required /></label>
+        <label>Username<input name="username" defaultValue={v.username} required autoCapitalize="none" pattern="[A-Za-z0-9._-]{2,32}" title="2–32 letters, numbers, dots, dashes or underscores" /></label>
+        <label>Temporary password<input name="password" type="text" defaultValue={v.password} minLength={6} required /></label>
         <label style={{ flex: "0 0 140px" }}>Role
-          <select name="role" defaultValue="member"><option value="member">Member</option><option value="admin">Admin</option></select>
+          <select name="role" defaultValue={v.role || "chatter"}><option value="chatter">Chatter</option><option value="member">Member</option><option value="admin">Admin</option></select>
         </label>
+        <label>Discord ID (chatters)<input name="discord_id" defaultValue={v.discord_id} inputMode="numeric" pattern="[0-9]{17,20}" placeholder="e.g. 123456789012345678" title="17–20 digit Discord user ID" /></label>
         <button className="btn" disabled={pending}>Add member</button>
       </div>
+      <p style={{ margin: 0, fontSize: ".85rem", color: "var(--muted)" }}>
+        Chatters need a Discord ID: only accounts with one can use /clockin and /clockout. To get it: in Discord turn on Settings → Advanced → Developer Mode, then right-click the person → Copy User ID.
+      </p>
       <Msg s={s} />
     </form>
   );
@@ -107,6 +112,19 @@ export function RotateKeyForm({ id, hasKey }: { id: number; hasKey: boolean }) {
       <input type="hidden" name="id" value={id} />
       <div><button className="btn small ghost" disabled={pending}>{hasKey ? "Make a new bot key (old one stops working)" : "Make a bot key"}</button></div>
       {s?.key && <KeyNotice k={s.key} />}
+    </form>
+  );
+}
+
+export function DiscordIdForm({ id, discordId }: { id: number; discordId: string | null }) {
+  const [s, action, pending] = useActionState(setDiscordId as (p: State, f: FormData) => Promise<State>, undefined);
+  return (
+    <form action={action} className="row" style={{ alignItems: "center", gap: 6 }}>
+      <input type="hidden" name="id" value={id} />
+      <input name="discord_id" defaultValue={discordId ?? ""} inputMode="numeric" placeholder="Not set" style={{ width: 190 }} />
+      <button className="btn small ghost" disabled={pending}>Save</button>
+      {s?.error && <span className="error">{s.error}</span>}
+      {s?.ok && <span style={{ color: "var(--ok)" }}>{s.ok}</span>}
     </form>
   );
 }
