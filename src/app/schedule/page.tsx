@@ -261,7 +261,7 @@ async function EditWeek({ s, userId, back }: { s: Schedule; userId: number; back
               </select>
             </label>
             <label style={{ flex: "0 0 200px" }}>Tag (optional)
-              <input name="note" defaultValue={c.note ?? ""} maxLength={40} placeholder="e.g. QC" />
+              <input name="note" defaultValue={c.note ?? ""} maxLength={40} />
             </label>
           </div>
           <WeekGrid accounts={accounts} picked={picked} days={DAYS} />
@@ -314,7 +314,7 @@ async function Setup({ s }: { s: Schedule }) {
         )}
         <form action={addShift} className="row" style={{ marginTop: 14 }}>
           <input type="hidden" name="back" value={back} />
-          <label>New shift<input name="name" placeholder="8AM - 4PM PH" required maxLength={60} /></label>
+          <label>New shift<input name="name" required maxLength={60} /></label>
           <button className="btn">Add shift</button>
         </form>
       </div>
@@ -354,7 +354,7 @@ async function Setup({ s }: { s: Schedule }) {
         )}
         <form action={addAccount} className="row" style={{ marginTop: 14 }}>
           <input type="hidden" name="back" value={back} />
-          <label>New account<input name="name" placeholder="britishleon (paid)" required maxLength={60} /></label>
+          <label>New account<input name="name" required maxLength={60} /></label>
           <label style={{ flex: "0 0 140px" }}>Colour<ColorSelect value={COLORS[s.accounts.length % COLORS.length]} /></label>
           <button className="btn">Add account</button>
         </form>
