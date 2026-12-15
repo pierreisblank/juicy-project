@@ -218,3 +218,13 @@ footer.site a:hover { color: #fff; }
 tfoot th { border-top: 2px solid var(--line); }
 details > summary.linkbtn { list-style: none; }
 details > summary.linkbtn::-webkit-details-marker { display: none; }
+
+/* Members table */
+.dropdown { position: relative; display: inline-block; }
+.dropdown > summary { list-style: none; cursor: pointer; padding: 9px 32px 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); white-space: nowrap; position: relative; }
+.dropdown > summary::-webkit-details-marker { display: none; }
+.dropdown > summary::after { content: "▾"; position: absolute; right: 12px; color: var(--muted); }
+.dropdown[open] > summary { outline: 2px solid var(--brand); outline-offset: -1px; }
+.dropdown-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 200px; max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.icon-x { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.icon-x:hover { color: #fff; background: var(--err); border-color: var(--err); }
