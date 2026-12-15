@@ -52,6 +52,18 @@ function start() {
     }
   }
 
+  // Also post each clock-in/out to the bot's feed on the Tools page.
+  async function feed(level, title, body = "") {
+    try {
+      await db.query(
+        `INSERT INTO bot_reports (tool_id, level, title, body) SELECT id, $1, $2, $3 FROM tools WHERE slug = 'clock-bot'`,
+        [level, title, body],
+      );
+    } catch (e) {
+      console.error("Feed post failed:", e.message);
+    }
+  }
+
   // Registering per server makes the commands appear right away (global commands can take a while).
   async function register(guild) {
     try {
@@ -95,6 +107,7 @@ function start() {
             .setColor(RED)
             .setDescription(`🟢 **${name}** clocked in at **${time(rows[0].clock_in)}**`)
             .setFooter({ text: "Philippine time · use /clockout when you're done" });
+          feed("success", `${name} clocked in`, `at ${time(rows[0].clock_in)} (PH time)`);
           return i.reply({ embeds: [embed] });
         } catch (e) {
           if (e.code !== "23505") throw e; // 23505 = already has an open shift
@@ -120,6 +133,7 @@ function start() {
           { name: "Shift length", value: duration(new Date(clock_out) - new Date(clock_in)), inline: true },
         )
         .setFooter({ text: "Philippine time" });
+      feed("info", `${name} clocked out`, `at ${time(clock_out)} (PH time) · shift ${duration(new Date(clock_out) - new Date(clock_in))}`);
       return i.reply({ embeds: [embed] });
     } catch (e) {
       console.error(`/${i.commandName} failed for ${name}:`, e);
