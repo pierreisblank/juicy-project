@@ -5,7 +5,7 @@ import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { one } from "./db";
 
-export type Role = "admin" | "member";
+export type Role = "admin" | "member" | "chatter";
 export type User = { id: number; username: string; name: string; role: Role };
 
 const COOKIE = "jm_session";

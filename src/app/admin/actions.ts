@@ -14,23 +14,26 @@ const NewUser = z.object({
   name: z.string().min(1, "Name is required"),
   username: z.string().regex(/^[a-z0-9._-]{2,32}$/, "Username: 2–32 letters, numbers, dots, dashes or underscores"),
   password: z.string().min(6, "Password needs at least 6 characters"),
-  role: z.enum(["admin", "member"]),
+  role: z.enum(["admin", "member", "chatter"]),
   discord_id: z.string().regex(/^(\d{17,20})?$/, "Discord ID is the 17–20 digit number from Discord (right-click the person → Copy User ID)"),
 });
 
 export async function createUser(_prev: unknown, fd: FormData) {
   await requireAdmin();
+  // Sent back on errors so the form keeps what was typed.
+  const values = { name: str(fd, "name"), username: str(fd, "username"), password: str(fd, "password"), role: str(fd, "role"), discord_id: str(fd, "discord_id") };
   const parsed = NewUser.safeParse({
     name: str(fd, "name"), username: str(fd, "username").toLowerCase(), password: str(fd, "password"), role: str(fd, "role"),
     discord_id: str(fd, "discord_id").replace(/\s/g, ""),
   });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message, values };
   const { name, username, password, role, discord_id } = parsed.data;
+  if (role === "chatter" && !discord_id) return { error: "Chatters need a Discord ID so they can clock in.", values };
   try {
     await query(`INSERT INTO users (name, username, password_hash, role, discord_id) VALUES ($1,$2,$3,$4,$5)`, [name, username, await hashPassword(password), role, discord_id || null]);
   } catch (e: unknown) {
     const err = e as { code?: string; constraint?: string };
-    if (err.code === "23505") return { error: err.constraint?.includes("discord") ? "That Discord ID already belongs to another member." : "That username is taken." };
+    if (err.code === "23505") return { error: err.constraint?.includes("discord") ? "That Discord ID already belongs to another member." : "That username is taken.", values };
     throw e;
   }
   revalidatePath("/admin");
@@ -40,7 +43,8 @@ export async function createUser(_prev: unknown, fd: FormData) {
 export async function setRole(fd: FormData) {
   const me = await requireAdmin();
   const id = Number(fd.get("id"));
-  const role = str(fd, "role") === "admin" ? "admin" : "member";
+  const r = str(fd, "role");
+  const role = r === "admin" || r === "chatter" ? r : "member";
   if (id === me.id && role !== "admin") return; // don't lock yourself out
   await query(`UPDATE users SET role = $1 WHERE id = $2`, [role, id]);
   revalidatePath("/admin");

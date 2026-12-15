@@ -44,7 +44,7 @@ export default async function AdminPage() {
                     <form action={setRole} className="row" style={{ gap: 6 }}>
                       <input type="hidden" name="id" value={u.id} />
                       <select name="role" defaultValue={u.role} disabled={u.id === me.id}>
-                        <option value="member">Member</option><option value="admin">Admin</option>
+                        <option value="chatter">Chatter</option><option value="member">Member</option><option value="admin">Admin</option>
                       </select>
                       {u.id !== me.id && <button className="btn small ghost">Save</button>}
                     </form>

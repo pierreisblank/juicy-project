@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { createTool, createUser, resetPassword, rotateKey, setDiscordId, updateTool } from "./actions";
 
-type State = { error?: string; ok?: string; key?: string | null; slug?: string } | undefined;
+type State = { error?: string; ok?: string; key?: string | null; slug?: string; values?: Record<string, string> } | undefined;
 
 function Msg({ s }: { s: State }) {
   if (!s) return null;
@@ -30,20 +30,21 @@ export function KeyNotice({ k }: { k: string }) {
 
 export function NewUserForm() {
   const [s, action, pending] = useActionState(createUser as (p: State, f: FormData) => Promise<State>, undefined);
+  const v = s?.values ?? {};
   return (
     <form action={action} className="stack">
-      <div className="row">
-        <label>Name<input name="name" required /></label>
-        <label>Username<input name="username" required autoCapitalize="none" pattern="[A-Za-z0-9._-]{2,32}" title="2–32 letters, numbers, dots, dashes or underscores" /></label>
-        <label>Temporary password<input name="password" type="text" minLength={6} required /></label>
+      <div className="row" key={JSON.stringify(v)}>
+        <label>Name<input name="name" defaultValue={v.name} required /></label>
+        <label>Username<input name="username" defaultValue={v.username} required autoCapitalize="none" pattern="[A-Za-z0-9._-]{2,32}" title="2–32 letters, numbers, dots, dashes or underscores" /></label>
+        <label>Temporary password<input name="password" type="text" defaultValue={v.password} minLength={6} required /></label>
         <label style={{ flex: "0 0 140px" }}>Role
-          <select name="role" defaultValue="member"><option value="member">Member</option><option value="admin">Admin</option></select>
+          <select name="role" defaultValue={v.role || "chatter"}><option value="chatter">Chatter</option><option value="member">Member</option><option value="admin">Admin</option></select>
         </label>
-        <label>Discord ID (chatters)<input name="discord_id" inputMode="numeric" pattern="[0-9]{17,20}" placeholder="e.g. 123456789012345678" title="17–20 digit Discord user ID" /></label>
+        <label>Discord ID (chatters)<input name="discord_id" defaultValue={v.discord_id} inputMode="numeric" pattern="[0-9]{17,20}" placeholder="e.g. 123456789012345678" title="17–20 digit Discord user ID" /></label>
         <button className="btn" disabled={pending}>Add member</button>
       </div>
       <p style={{ margin: 0, fontSize: ".85rem", color: "var(--muted)" }}>
-        Only members with a Discord ID can use /clockin and /clockout. To get it: in Discord turn on Settings → Advanced → Developer Mode, then right-click the person → Copy User ID.
+        Chatters need a Discord ID: only accounts with one can use /clockin and /clockout. To get it: in Discord turn on Settings → Advanced → Developer Mode, then right-click the person → Copy User ID.
       </p>
       <Msg s={s} />
     </form>
