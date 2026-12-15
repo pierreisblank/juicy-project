@@ -15,17 +15,22 @@ const NewUser = z.object({
   username: z.string().regex(/^[a-z0-9._-]{2,32}$/, "Username: 2–32 letters, numbers, dots, dashes or underscores"),
   password: z.string().min(6, "Password needs at least 6 characters"),
   role: z.enum(["admin", "member"]),
+  discord_id: z.string().regex(/^(\d{17,20})?$/, "Discord ID is the 17–20 digit number from Discord (right-click the person → Copy User ID)"),
 });
 
 export async function createUser(_prev: unknown, fd: FormData) {
   await requireAdmin();
-  const parsed = NewUser.safeParse({ name: str(fd, "name"), username: str(fd, "username").toLowerCase(), password: str(fd, "password"), role: str(fd, "role") });
+  const parsed = NewUser.safeParse({
+    name: str(fd, "name"), username: str(fd, "username").toLowerCase(), password: str(fd, "password"), role: str(fd, "role"),
+    discord_id: str(fd, "discord_id").replace(/\s/g, ""),
+  });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { name, username, password, role } = parsed.data;
+  const { name, username, password, role, discord_id } = parsed.data;
   try {
-    await query(`INSERT INTO users (name, username, password_hash, role) VALUES ($1,$2,$3,$4)`, [name, username, await hashPassword(password), role]);
+    await query(`INSERT INTO users (name, username, password_hash, role, discord_id) VALUES ($1,$2,$3,$4,$5)`, [name, username, await hashPassword(password), role, discord_id || null]);
   } catch (e: unknown) {
-    if ((e as { code?: string }).code === "23505") return { error: "That username is taken." };
+    const err = e as { code?: string; constraint?: string };
+    if (err.code === "23505") return { error: err.constraint?.includes("discord") ? "That Discord ID already belongs to another member." : "That username is taken." };
     throw e;
   }
   revalidatePath("/admin");
@@ -48,6 +53,23 @@ export async function resetPassword(_prev: unknown, fd: FormData) {
   if (password.length < 6) return { error: "At least 6 characters." };
   await query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [await hashPassword(password), id]);
   return { ok: "Password changed." };
+}
+
+/** Set or clear a member's Discord ID. Only members with a Discord ID can use the clock-in bot. */
+export async function setDiscordId(_prev: unknown, fd: FormData) {
+  await requireAdmin();
+  const id = Number(fd.get("id"));
+  const discordId = str(fd, "discord_id").replace(/\s/g, "");
+  if (discordId && !/^\d{17,20}$/.test(discordId)) return { error: "Use the 17–20 digit Discord user ID." };
+  try {
+    await query(`UPDATE users SET discord_id = $1 WHERE id = $2`, [discordId || null, id]);
+  } catch (e: unknown) {
+    if ((e as { code?: string }).code === "23505") return { error: "Another member already has that ID." };
+    throw e;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/attendance");
+  return { ok: discordId ? "Saved." : "Removed." };
 }
 
 export async function deleteUser(fd: FormData) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { createTool, createUser, resetPassword, rotateKey, updateTool } from "./actions";
+import { createTool, createUser, resetPassword, rotateKey, setDiscordId, updateTool } from "./actions";
 
 type State = { error?: string; ok?: string; key?: string | null; slug?: string } | undefined;
 
@@ -39,8 +39,12 @@ export function NewUserForm() {
         <label style={{ flex: "0 0 140px" }}>Role
           <select name="role" defaultValue="member"><option value="member">Member</option><option value="admin">Admin</option></select>
         </label>
+        <label>Discord ID (chatters)<input name="discord_id" inputMode="numeric" pattern="[0-9]{17,20}" placeholder="e.g. 123456789012345678" title="17–20 digit Discord user ID" /></label>
         <button className="btn" disabled={pending}>Add member</button>
       </div>
+      <p style={{ margin: 0, fontSize: ".85rem", color: "var(--muted)" }}>
+        Only members with a Discord ID can use /clockin and /clockout. To get it: in Discord turn on Settings → Advanced → Developer Mode, then right-click the person → Copy User ID.
+      </p>
       <Msg s={s} />
     </form>
   );
@@ -107,6 +111,19 @@ export function RotateKeyForm({ id, hasKey }: { id: number; hasKey: boolean }) {
       <input type="hidden" name="id" value={id} />
       <div><button className="btn small ghost" disabled={pending}>{hasKey ? "Make a new bot key (old one stops working)" : "Make a bot key"}</button></div>
       {s?.key && <KeyNotice k={s.key} />}
+    </form>
+  );
+}
+
+export function DiscordIdForm({ id, discordId }: { id: number; discordId: string | null }) {
+  const [s, action, pending] = useActionState(setDiscordId as (p: State, f: FormData) => Promise<State>, undefined);
+  return (
+    <form action={action} className="row" style={{ alignItems: "center", gap: 6 }}>
+      <input type="hidden" name="id" value={id} />
+      <input name="discord_id" defaultValue={discordId ?? ""} inputMode="numeric" placeholder="Not set" style={{ width: 190 }} />
+      <button className="btn small ghost" disabled={pending}>Save</button>
+      {s?.error && <span className="error">{s.error}</span>}
+      {s?.ok && <span style={{ color: "var(--ok)" }}>{s.ok}</span>}
     </form>
   );
 }

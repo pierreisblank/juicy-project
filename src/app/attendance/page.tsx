@@ -148,7 +148,7 @@ async function MemberLog({ sp, user }: { sp: SP; user: User }) {
   if (!discordId) {
     return (
       <div className="empty">
-        Your Discord account isn&apos;t linked to your login yet. Clock in once with <code>/clockin</code> in Discord, then ask an admin to link you.
+        Your Discord ID isn&apos;t on your account yet, so the clock-in bot won&apos;t accept you. Ask an admin to add it under Admin → Members.
       </div>
     );
   }
@@ -248,7 +248,7 @@ async function Chatters() {
     <div className="panel">
       <h2>Chatters</h2>
       <p style={{ marginTop: 0, color: "var(--muted)" }}>
-        Everyone who has used <code>/clockin</code>. Link a chatter to their login so they can see their own shifts. Linked chatters show by their site name.
+        Everyone who has clocked in. Only members with a Discord ID (set under Admin → Members, or linked here) can use the bot.
       </p>
       {chatters.length === 0 ? (
         <div className="empty">Nobody has clocked in yet.</div>

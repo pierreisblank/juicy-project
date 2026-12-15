@@ -94,9 +94,20 @@ function start() {
     }
 
     const id = i.user.id;
-    const name = i.member?.displayName || i.user.globalName || i.user.username;
+    let name = i.member?.displayName || i.user.globalName || i.user.username;
 
     try {
+      // Only chatters whose Discord ID is saved on their Juicy Management account can use the bot.
+      const { rows: members } = await db.query(`SELECT name FROM users WHERE discord_id = $1`, [id]);
+      if (members[0]) {
+        name = members[0].name;
+      } else if (i.commandName === "clockin") {
+        return fail(
+          `You're not registered yet. Ask an admin to add your Discord ID (\`${id}\`) to your Juicy Management account, then try again.`,
+        );
+      }
+      // (/clockout still works for an unregistered person who has an open shift, so nobody gets stuck on the clock.)
+
       if (i.commandName === "clockin") {
         try {
           const { rows } = await db.query(
