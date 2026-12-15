@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ToolsGrid } from "@/components/ToolsGrid";
 import { requireUser } from "@/lib/auth";
 import { MemberLog, type SP } from "@/components/Attendance";
+import { MySchedule } from "@/components/Schedule";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       <div className="container">
         <div className="page-head">
           <h1>Hi, {user.name}</h1>
-          <p>Your attendance. Type <code>/clockin</code> in Discord when you start and <code>/clockout</code> when you finish. Times are Philippine time.</p>
+          <p>Your schedule and attendance. Type <code>/clockin</code> in Discord when you start and <code>/clockout</code> when you finish. Times are Philippine time.</p>
         </div>
+        <MySchedule userId={user.id} />
         <MemberLog sp={await searchParams} user={user} path="/" />
       </div>
     );

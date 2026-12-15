@@ -34,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {user.role !== "chatter" && (
                 <>
                   <Link href="/tools">Tools</Link>
+                  <Link href="/schedule">Schedule</Link>
                   <Link href="/attendance">Chatter Attendance</Link>
                 </>
               )}
