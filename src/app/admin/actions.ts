@@ -40,40 +40,41 @@ export async function createUser(_prev: unknown, fd: FormData) {
   return { ok: `Added ${name}.` };
 }
 
-export async function setRole(fd: FormData) {
+/** Save everything on one member row: role, Discord ID, tool access and (optionally) a new password. */
+export async function updateMember(_prev: unknown, fd: FormData) {
   const me = await requireAdmin();
   const id = Number(fd.get("id"));
+  if (!id) return { error: "Missing member." };
   const r = str(fd, "role");
-  const role = r === "admin" || r === "chatter" ? r : "member";
-  if (id === me.id && role !== "admin") return; // don't lock yourself out
-  await query(`UPDATE users SET role = $1 WHERE id = $2`, [role, id]);
-  revalidatePath("/admin");
-}
-
-export async function resetPassword(_prev: unknown, fd: FormData) {
-  await requireAdmin();
-  const id = Number(fd.get("id"));
-  const password = str(fd, "password");
-  if (password.length < 6) return { error: "At least 6 characters." };
-  await query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [await hashPassword(password), id]);
-  return { ok: "Password changed." };
-}
-
-/** Set or clear a member's Discord ID. Only members with a Discord ID can use the clock-in bot. */
-export async function setDiscordId(_prev: unknown, fd: FormData) {
-  await requireAdmin();
-  const id = Number(fd.get("id"));
+  let role = r === "admin" || r === "chatter" ? r : "member";
+  if (id === me.id) role = "admin"; // don't lock yourself out
   const discordId = str(fd, "discord_id").replace(/\s/g, "");
-  if (discordId && !/^\d{17,20}$/.test(discordId)) return { error: "Use the 17–20 digit Discord user ID." };
+  if (discordId && !/^\d{17,20}$/.test(discordId)) return { error: "Discord ID should be 17–20 digits." };
+  if (role === "chatter" && !discordId) return { error: "Chatters need a Discord ID." };
+  const password = str(fd, "password");
+  if (password && password.length < 6) return { error: "Password needs 6+ characters." };
+  const toolIds = fd.getAll("tool").map(Number).filter(Boolean);
+
+  const client = await pool.connect();
   try {
-    await query(`UPDATE users SET discord_id = $1 WHERE id = $2`, [discordId || null, id]);
+    await client.query("BEGIN");
+    await client.query(`UPDATE users SET role = $1, discord_id = $2 WHERE id = $3`, [role, discordId || null, id]);
+    if (password) await client.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [await hashPassword(password), id]);
+    if (fd.get("tools_shown")) {
+      await client.query(`DELETE FROM tool_access WHERE user_id = $1`, [id]);
+      for (const t of toolIds) await client.query(`INSERT INTO tool_access (user_id, tool_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [id, t]);
+    }
+    await client.query("COMMIT");
   } catch (e: unknown) {
-    if ((e as { code?: string }).code === "23505") return { error: "Another member already has that ID." };
+    await client.query("ROLLBACK");
+    if ((e as { code?: string }).code === "23505") return { error: "Another member already has that Discord ID." };
     throw e;
+  } finally {
+    client.release();
   }
   revalidatePath("/admin");
   revalidatePath("/attendance");
-  return { ok: discordId ? "Saved." : "Removed." };
+  return { ok: password ? "Saved. Password changed." : "Saved." };
 }
 
 export async function deleteUser(fd: FormData) {
@@ -81,25 +82,6 @@ export async function deleteUser(fd: FormData) {
   const id = Number(fd.get("id"));
   if (id === me.id) return;
   await query(`DELETE FROM users WHERE id = $1`, [id]);
-  revalidatePath("/admin");
-}
-
-export async function setAccess(fd: FormData) {
-  await requireAdmin();
-  const userId = Number(fd.get("user_id"));
-  const toolIds = fd.getAll("tool").map(Number).filter(Boolean);
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query(`DELETE FROM tool_access WHERE user_id = $1`, [userId]);
-    for (const t of toolIds) await client.query(`INSERT INTO tool_access (user_id, tool_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [userId, t]);
-    await client.query("COMMIT");
-  } catch (e) {
-    await client.query("ROLLBACK");
-    throw e;
-  } finally {
-    client.release();
-  }
   revalidatePath("/admin");
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { createTool, createUser, resetPassword, rotateKey, setDiscordId, updateTool } from "./actions";
+import { useActionState, useState } from "react";
+import { createTool, createUser, deleteUser, rotateKey, updateMember, updateTool } from "./actions";
 
 type State = { error?: string; ok?: string; key?: string | null; slug?: string; values?: Record<string, string> } | undefined;
 
@@ -47,19 +47,6 @@ export function NewUserForm() {
         Chatters need a Discord ID: only accounts with one can use /clockin and /clockout. To get it: in Discord turn on Settings → Advanced → Developer Mode, then right-click the person → Copy User ID.
       </p>
       <Msg s={s} />
-    </form>
-  );
-}
-
-export function ResetPasswordForm({ id }: { id: number }) {
-  const [s, action, pending] = useActionState(resetPassword as (p: State, f: FormData) => Promise<State>, undefined);
-  return (
-    <form action={action} className="row" style={{ alignItems: "center" }}>
-      <input type="hidden" name="id" value={id} />
-      <input name="password" placeholder="New password" minLength={6} style={{ width: 150 }} required />
-      <button className="btn small ghost" disabled={pending}>Set</button>
-      {s?.error && <span className="error">{s.error}</span>}
-      {s?.ok && <span style={{ color: "var(--ok)" }}>{s.ok}</span>}
     </form>
   );
 }
@@ -116,15 +103,82 @@ export function RotateKeyForm({ id, hasKey }: { id: number; hasKey: boolean }) {
   );
 }
 
-export function DiscordIdForm({ id, discordId }: { id: number; discordId: string | null }) {
-  const [s, action, pending] = useActionState(setDiscordId as (p: State, f: FormData) => Promise<State>, undefined);
+type MemberRowProps = {
+  user: { id: number; name: string; username: string; role: string; discord_id: string | null; tool_ids: number[] };
+  tools: { id: number; name: string; icon: string }[];
+  isMe: boolean;
+};
+
+/** One member per row with a single Save, which only appears once something on the row changes. */
+export function MemberRow({ user: u, tools, isMe }: MemberRowProps) {
+  const [s, action, pending] = useActionState(updateMember as (p: State, f: FormData) => Promise<State>, undefined);
+  const [dirty, setDirty] = useState(false);
+  const [role, setRole] = useState(u.role);
+  const [picked, setPicked] = useState<number[]>(u.tool_ids);
+  const [shownStamp, setShownStamp] = useState(s);
+  if (s !== shownStamp) {
+    // A save finished: start fresh unless it failed.
+    setShownStamp(s);
+    if (s?.ok) setDirty(false);
+  }
+  const f = `member-${u.id}`;
+  const change = () => setDirty(true);
+  const toolLabel =
+    picked.length === 0 ? "No tools" : picked.length === 1 ? tools.find((t) => t.id === picked[0])?.name ?? "1 tool" : `${picked.length} tools`;
+
   return (
-    <form action={action} className="row" style={{ alignItems: "center", gap: 6 }}>
-      <input type="hidden" name="id" value={id} />
-      <input name="discord_id" defaultValue={discordId ?? ""} inputMode="numeric" placeholder="Not set" style={{ width: 190 }} />
-      <button className="btn small ghost" disabled={pending}>Save</button>
-      {s?.error && <span className="error">{s.error}</span>}
-      {s?.ok && <span style={{ color: "var(--ok)" }}>{s.ok}</span>}
-    </form>
+    <tr>
+      <td><strong>{u.name}</strong><br /><span style={{ color: "var(--muted)" }}>@{u.username}</span></td>
+      <td>
+        <select form={f} name="role" defaultValue={u.role} disabled={isMe} onChange={(e) => { setRole(e.target.value); change(); }}>
+          <option value="chatter">Chatter</option><option value="member">Member</option><option value="admin">Admin</option>
+        </select>
+        {isMe && <input form={f} type="hidden" name="role" value="admin" />}
+      </td>
+      <td>
+        <input form={f} name="discord_id" defaultValue={u.discord_id ?? ""} inputMode="numeric" placeholder={role === "chatter" ? "Required" : "Not set"} onChange={change} style={{ width: 190 }} />
+      </td>
+      <td>
+        {role === "admin" ? (
+          <span style={{ color: "var(--muted)" }}>All tools</span>
+        ) : tools.length === 0 ? (
+          <span style={{ color: "var(--muted)" }}>No members-only tools yet</span>
+        ) : (
+          <details className="dropdown">
+            <summary>{toolLabel}</summary>
+            <div className="dropdown-menu">
+              <input form={f} type="hidden" name="tools_shown" value="1" />
+              {tools.map((t) => (
+                <label key={t.id} className="inline">
+                  <input
+                    form={f} type="checkbox" name="tool" value={t.id} defaultChecked={u.tool_ids.includes(t.id)}
+                    onChange={(e) => { setPicked((p) => (e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id))); change(); }}
+                  /> {t.icon} {t.name}
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
+      </td>
+      <td>
+        <input form={f} name="password" placeholder="New password" minLength={6} autoComplete="new-password" onChange={change} style={{ width: 150 }} />
+      </td>
+      <td style={{ whiteSpace: "nowrap" }}>
+        <form id={f} action={action} style={{ display: "inline" }}>
+          <input type="hidden" name="id" value={u.id} />
+          <button className="btn small" disabled={pending || !dirty} style={{ visibility: dirty || pending ? "visible" : "hidden" }}>{pending ? "Saving…" : "Save"}</button>
+        </form>
+        {s?.error && <div className="error" style={{ marginTop: 6, whiteSpace: "normal", maxWidth: 200 }}>{s.error}</div>}
+        {s?.ok && !dirty && <div style={{ marginTop: 6, color: "var(--ok)", fontSize: ".85rem" }}>{s.ok}</div>}
+      </td>
+      <td>
+        {!isMe && (
+          <form action={deleteUser} onSubmit={(e) => { if (!confirm(`Remove ${u.name} (@${u.username})? This can't be undone.`)) e.preventDefault(); }}>
+            <input type="hidden" name="id" value={u.id} />
+            <button className="icon-x" title={`Remove ${u.name}`} aria-label={`Remove ${u.name}`}>×</button>
+          </form>
+        )}
+      </td>
+    </tr>
   );
 }
