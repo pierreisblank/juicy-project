@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { createTool, createUser, deleteUser, rotateKey, updateMember, updateTool } from "./actions";
 
 type State = { error?: string; ok?: string; key?: string | null; slug?: string; values?: Record<string, string> } | undefined;
@@ -28,7 +28,9 @@ export function KeyNotice({ k }: { k: string }) {
   );
 }
 
-export function NewUserForm() {
+type ShiftOpt = { id: number; name: string };
+
+export function NewUserForm({ shifts }: { shifts: ShiftOpt[] }) {
   const [s, action, pending] = useActionState(createUser as (p: State, f: FormData) => Promise<State>, undefined);
   const v = s?.values ?? {};
   return (
@@ -41,6 +43,14 @@ export function NewUserForm() {
           <select name="role" defaultValue={v.role || "chatter"}><option value="chatter">Chatter</option><option value="member">Member</option><option value="admin">Admin</option></select>
         </label>
         <label>Discord ID (chatters)<input name="discord_id" defaultValue={v.discord_id} inputMode="numeric" pattern="[0-9]{17,20}" placeholder="e.g. 123456789012345678" title="17–20 digit Discord user ID" /></label>
+        {shifts.length > 0 && (
+          <label style={{ flex: "0 0 170px" }}>Shift (chatters)
+            <select name="shift_id" defaultValue={v.shift_id ?? ""}>
+              <option value="">Not on schedule</option>
+              {shifts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </label>
+        )}
         <button className="btn" disabled={pending}>Add member</button>
       </div>
       <p style={{ margin: 0, fontSize: ".85rem", color: "var(--muted)" }}>
@@ -104,22 +114,28 @@ export function RotateKeyForm({ id, hasKey }: { id: number; hasKey: boolean }) {
 }
 
 type MemberRowProps = {
-  user: { id: number; name: string; username: string; role: string; discord_id: string | null; tool_ids: number[] };
+  user: { id: number; name: string; username: string; role: string; discord_id: string | null; shift_id: number | null; tool_ids: number[] };
   tools: { id: number; name: string; icon: string }[];
   isMe: boolean;
+  shifts: ShiftOpt[];
 };
 
 /** One member per row with a single Save, which only appears once something on the row changes. */
-export function MemberRow({ user: u, tools, isMe }: MemberRowProps) {
+export function MemberRow({ user: u, tools, isMe, shifts }: MemberRowProps) {
   const [s, action, pending] = useActionState(updateMember as (p: State, f: FormData) => Promise<State>, undefined);
   const [dirty, setDirty] = useState(false);
   const [role, setRole] = useState(u.role);
   const [picked, setPicked] = useState<number[]>(u.tool_ids);
+  const [shift, setShift] = useState(u.shift_id ? String(u.shift_id) : "");
   const [shownStamp, setShownStamp] = useState(s);
   if (s !== shownStamp) {
     // A save finished: start fresh unless it failed.
     setShownStamp(s);
-    if (s?.ok) setDirty(false);
+    if (s?.ok) {
+      setDirty(false);
+      const pw = document.querySelector<HTMLInputElement>(`input[form="member-${u.id}"][name="password"]`);
+      if (pw) pw.value = "";
+    }
   }
   const f = `member-${u.id}`;
   const change = () => setDirty(true);
@@ -130,13 +146,28 @@ export function MemberRow({ user: u, tools, isMe }: MemberRowProps) {
     <tr>
       <td><strong>{u.name}</strong><br /><span style={{ color: "var(--muted)" }}>@{u.username}</span></td>
       <td>
-        <select form={f} name="role" defaultValue={u.role} disabled={isMe} onChange={(e) => { setRole(e.target.value); change(); }}>
+        <select form={f} name="role" value={role} disabled={isMe} onChange={(e) => { setRole(e.target.value); change(); }}>
           <option value="chatter">Chatter</option><option value="member">Member</option><option value="admin">Admin</option>
         </select>
         {isMe && <input form={f} type="hidden" name="role" value="admin" />}
       </td>
       <td>
         <input form={f} name="discord_id" defaultValue={u.discord_id ?? ""} inputMode="numeric" placeholder={role === "chatter" ? "Required" : "Not set"} onChange={change} style={{ width: 190 }} />
+      </td>
+      <td>
+        {shifts.length === 0 ? (
+          <span style={{ color: "var(--muted)" }}>No shifts yet</span>
+        ) : role === "chatter" || u.shift_id ? (
+          <>
+            <input form={f} type="hidden" name="shift_shown" value="1" />
+            <select form={f} name="shift_id" value={shift} onChange={(e) => { setShift(e.target.value); change(); }}>
+              <option value="">Not on schedule</option>
+              {shifts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </>
+        ) : (
+          <span style={{ color: "var(--muted)" }}>—</span>
+        )}
       </td>
       <td>
         {role === "admin" ? (
@@ -164,7 +195,16 @@ export function MemberRow({ user: u, tools, isMe }: MemberRowProps) {
         <input form={f} name="password" placeholder="New password" minLength={6} autoComplete="new-password" onChange={change} style={{ width: 150 }} />
       </td>
       <td style={{ whiteSpace: "nowrap" }}>
-        <form id={f} action={action} style={{ display: "inline" }}>
+        <form
+          id={f}
+          style={{ display: "inline" }}
+          onSubmit={(e) => {
+            // Submit without the automatic form reset, so the row keeps showing what was just saved.
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            startTransition(() => action(fd));
+          }}
+        >
           <input type="hidden" name="id" value={u.id} />
           <button className="btn small" disabled={pending || !dirty} style={{ visibility: dirty || pending ? "visible" : "hidden" }}>{pending ? "Saving…" : "Save"}</button>
         </form>

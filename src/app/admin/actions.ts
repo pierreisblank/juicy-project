@@ -21,7 +21,7 @@ const NewUser = z.object({
 export async function createUser(_prev: unknown, fd: FormData) {
   await requireAdmin();
   // Sent back on errors so the form keeps what was typed.
-  const values = { name: str(fd, "name"), username: str(fd, "username"), password: str(fd, "password"), role: str(fd, "role"), discord_id: str(fd, "discord_id") };
+  const values = { name: str(fd, "name"), username: str(fd, "username"), password: str(fd, "password"), role: str(fd, "role"), discord_id: str(fd, "discord_id"), shift_id: str(fd, "shift_id") };
   const parsed = NewUser.safeParse({
     name: str(fd, "name"), username: str(fd, "username").toLowerCase(), password: str(fd, "password"), role: str(fd, "role"),
     discord_id: str(fd, "discord_id").replace(/\s/g, ""),
@@ -30,7 +30,12 @@ export async function createUser(_prev: unknown, fd: FormData) {
   const { name, username, password, role, discord_id } = parsed.data;
   if (role === "chatter" && !discord_id) return { error: "Chatters need a Discord ID so they can clock in.", values };
   try {
-    await query(`INSERT INTO users (name, username, password_hash, role, discord_id) VALUES ($1,$2,$3,$4,$5)`, [name, username, await hashPassword(password), role, discord_id || null]);
+    const [row] = await query<{ id: number }>(
+      `INSERT INTO users (name, username, password_hash, role, discord_id) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [name, username, await hashPassword(password), role, discord_id || null],
+    );
+    const shiftId = Number(fd.get("shift_id")) || 0;
+    if (shiftId) await query(`INSERT INTO schedule_chatters (user_id, shift_id) SELECT $1, id FROM schedule_shifts WHERE id = $2`, [row.id, shiftId]);
   } catch (e: unknown) {
     const err = e as { code?: string; constraint?: string };
     if (err.code === "23505") return { error: err.constraint?.includes("discord") ? "That Discord ID already belongs to another member." : "That username is taken.", values };
@@ -60,6 +65,18 @@ export async function updateMember(_prev: unknown, fd: FormData) {
     await client.query("BEGIN");
     await client.query(`UPDATE users SET role = $1, discord_id = $2 WHERE id = $3`, [role, discordId || null, id]);
     if (password) await client.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [await hashPassword(password), id]);
+    if (fd.get("shift_shown")) {
+      const shiftId = Number(fd.get("shift_id")) || 0;
+      if (shiftId) {
+        await client.query(
+          `INSERT INTO schedule_chatters (user_id, shift_id) SELECT $1, id FROM schedule_shifts WHERE id = $2
+           ON CONFLICT (user_id) DO UPDATE SET shift_id = EXCLUDED.shift_id`,
+          [id, shiftId],
+        );
+      } else {
+        await client.query(`DELETE FROM schedule_chatters WHERE user_id = $1`, [id]);
+      }
+    }
     if (fd.get("tools_shown")) {
       await client.query(`DELETE FROM tool_access WHERE user_id = $1`, [id]);
       for (const t of toolIds) await client.query(`INSERT INTO tool_access (user_id, tool_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [id, t]);
@@ -74,6 +91,7 @@ export async function updateMember(_prev: unknown, fd: FormData) {
   }
   revalidatePath("/admin");
   revalidatePath("/attendance");
+  revalidatePath("/schedule");
   return { ok: password ? "Saved. Password changed." : "Saved." };
 }
 

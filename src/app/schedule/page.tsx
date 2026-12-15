@@ -362,6 +362,7 @@ async function Setup({ s }: { s: Schedule }) {
 
       <div className="panel">
         <h2>Chatters on the schedule</h2>
+        <p style={{ marginTop: 0, color: "var(--muted)" }}>You can also pick each chatter&apos;s shift in Admin → Members.</p>
         {s.shifts.length === 0 ? (
           <div className="empty">Add a shift first.</div>
         ) : (
