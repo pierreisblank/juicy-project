@@ -46,6 +46,9 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           {tool.last_seen_at && <span style={{ color: "var(--muted)", marginLeft: 12 }}>Last seen {new Date(tool.last_seen_at).toLocaleString("en-PH", { timeZone: "Asia/Manila" })}</span>}
         </p>
       </div>
+      {tool.slug === "clock-bot" && (
+        <p style={{ marginBottom: 24 }}><Link className="btn" href="/attendance">Open Chatter Attendance</Link></p>
+      )}
       {tool.kind === "link" && tool.url && (
         <a className="btn" href={tool.url} target="_blank" rel="noreferrer">Open {tool.name}</a>
       )}

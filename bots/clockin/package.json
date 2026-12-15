@@ -1,0 +1,16 @@
+{
+  "name": "juicy-clockin-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Discord /clockin and /clockout bot for Juicy Management. Shifts are saved to the website's Postgres.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "pg": "^8.23.1"
+  }
+}
