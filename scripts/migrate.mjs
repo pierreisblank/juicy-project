@@ -104,6 +104,34 @@ const migrations = [
     id: "002_username",
     sql: `ALTER TABLE users RENAME COLUMN email TO username;`,
   },
+  {
+    id: "003_attendance",
+    sql: `
+      -- Discord accounts of chatters, so a member can see their own attendance.
+      ALTER TABLE users ADD COLUMN discord_id TEXT UNIQUE;
+
+      -- One row per shift. clock_out is empty while the chatter is still on the clock.
+      CREATE TABLE attendance (
+        id BIGSERIAL PRIMARY KEY,
+        discord_id TEXT NOT NULL,
+        discord_name TEXT NOT NULL,
+        guild_id TEXT,
+        clock_in TIMESTAMPTZ NOT NULL DEFAULT now(),
+        clock_out TIMESTAMPTZ,
+        closed_by TEXT CHECK (closed_by IN ('self','admin')),
+        CHECK (clock_out IS NULL OR clock_out >= clock_in)
+      );
+      CREATE INDEX attendance_clock_in ON attendance(clock_in DESC);
+      CREATE INDEX attendance_discord ON attendance(discord_id, clock_in DESC);
+      -- A chatter can only have one open shift at a time.
+      CREATE UNIQUE INDEX attendance_one_open ON attendance(discord_id) WHERE clock_out IS NULL;
+
+      -- The clock-in bot shows up on the Tools page with an Online/Offline status.
+      INSERT INTO tools (slug, name, description, icon, kind, members_only)
+      VALUES ('clock-bot', 'Clock-in Bot', 'Chatters type /clockin and /clockout in Discord. Logs are on the Chatter Attendance page.', '⏰', 'bot', true)
+      ON CONFLICT (slug) DO NOTHING;
+    `,
+  },
 ];
 
 async function main() {

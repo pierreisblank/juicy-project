@@ -32,6 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav className="nav-links">
               <Link href="/">Home</Link>
               <Link href="/tools">Tools</Link>
+              <Link href="/attendance">Chatter Attendance</Link>
               {user.role === "admin" && <Link href="/admin">Admin</Link>}
             </nav>
             <div className="nav-right">

@@ -213,3 +213,8 @@ footer.site a:hover { color: #fff; }
   .nav, footer.site, .no-print { display: none !important; }
   .panel { border: 0; padding: 0; }
 }
+
+/* Chatter Attendance */
+tfoot th { border-top: 2px solid var(--line); }
+details > summary.linkbtn { list-style: none; }
+details > summary.linkbtn::-webkit-details-marker { display: none; }
