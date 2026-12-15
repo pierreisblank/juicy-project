@@ -139,6 +139,37 @@ const migrations = [
       ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','member','chatter'));
     `,
   },
+  {
+    id: "005_schedule",
+    sql: `
+      -- Weekly chatter schedule. Shifts like "8AM - 4PM PH".
+      CREATE TABLE schedule_shifts (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL,
+        sort INT NOT NULL DEFAULT 0
+      );
+      -- Creator accounts the chatters cover, e.g. "britishleon (paid)".
+      CREATE TABLE creator_accounts (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        color TEXT NOT NULL DEFAULT 'red',
+        active BOOLEAN NOT NULL DEFAULT true
+      );
+      -- Which shift each chatter works. One shift per chatter.
+      CREATE TABLE schedule_chatters (
+        user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        shift_id INT NOT NULL REFERENCES schedule_shifts(id) ON DELETE CASCADE,
+        note TEXT
+      );
+      -- The accounts a chatter covers on each weekday (0 = Monday ... 6 = Sunday). No rows on a day = day off.
+      CREATE TABLE schedule_slots (
+        user_id INT NOT NULL REFERENCES schedule_chatters(user_id) ON DELETE CASCADE,
+        day SMALLINT NOT NULL CHECK (day BETWEEN 0 AND 6),
+        account_id INT NOT NULL REFERENCES creator_accounts(id) ON DELETE CASCADE,
+        PRIMARY KEY (user_id, day, account_id)
+      );
+    `,
+  },
 ];
 
 async function main() {
