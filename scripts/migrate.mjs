@@ -170,6 +170,68 @@ const migrations = [
       );
     `,
   },
+  {
+    // The team roster Blank sent on 2026-12-23. Adds what's missing and sets these chatters' weeks;
+    // other shifts, accounts and chatters are left alone. Chatters are matched by username or name.
+    id: "006_roster_2026_12",
+    sql: `
+      CREATE TEMP TABLE r_shift (k TEXT, name TEXT, sort INT) ON COMMIT DROP;
+      INSERT INTO r_shift VALUES
+        ('a', '2PM - 10PM PH (6AM - 2PM UK)', 1),
+        ('b', '10PM - 6AM PH (2PM - 10PM UK)', 2),
+        ('c', '6AM - 2PM PH (10PM - 6AM UK)', 3);
+      INSERT INTO schedule_shifts (name, sort)
+        SELECT name, sort FROM r_shift r WHERE NOT EXISTS (SELECT 1 FROM schedule_shifts s WHERE lower(s.name) = lower(r.name));
+
+      CREATE TEMP TABLE r_acc (k TEXT, name TEXT, color TEXT) ON COMMIT DROP;
+      INSERT INTO r_acc VALUES
+        ('emin', 'Emin (OF)', 'red'), ('james', 'James (OF)', 'blue'), ('gia', 'Gia (OF)', 'pink'),
+        ('dazed', 'Dazed (OF)', 'purple'), ('keira', 'Keira (OF)', 'teal'), ('haz', 'Haz (OF)', 'green'),
+        ('bigcee', 'Big Cee (Fanvue)', 'yellow');
+      -- Reuse an account already typed in as just "Emin", "Big Cee" etc.
+      UPDATE r_acc r SET name = a.name FROM creator_accounts a
+        WHERE lower(a.name) = lower(split_part(r.name, ' (', 1)) AND NOT EXISTS (SELECT 1 FROM creator_accounts x WHERE lower(x.name) = lower(r.name));
+      INSERT INTO creator_accounts (name, color)
+        SELECT name, color FROM r_acc r WHERE NOT EXISTS (SELECT 1 FROM creator_accounts a WHERE lower(a.name) = lower(r.name));
+
+      CREATE TEMP TABLE r_who (person TEXT, shift TEXT, accs TEXT[]) ON COMMIT DROP;
+      INSERT INTO r_who VALUES
+        ('pierre', 'a', '{emin,james,gia}'),
+        ('ange',   'a', '{dazed,keira,haz,bigcee}'),
+        ('lady',   'b', '{emin,james,bigcee}'),
+        ('riza',   'b', '{haz,dazed,keira,gia}'),
+        ('ley',    'c', '{emin,james,gia}'),
+        ('rhea',   'c', '{haz,dazed,keira,bigcee}');
+      CREATE TEMP TABLE r_match ON COMMIT DROP AS
+        SELECT DISTINCT ON (w.person) w.person, u.id AS user_id, s.id AS shift_id, w.accs
+        FROM r_who w
+        JOIN users u ON lower(u.username) = w.person OR lower(u.name) = w.person
+        JOIN r_shift rs ON rs.k = w.shift
+        JOIN schedule_shifts s ON lower(s.name) = lower(rs.name)
+        ORDER BY w.person, (lower(u.username) = w.person) DESC, (u.role = 'chatter') DESC, u.id;
+
+      INSERT INTO schedule_chatters (user_id, shift_id)
+        SELECT user_id, shift_id FROM r_match
+        ON CONFLICT (user_id) DO UPDATE SET shift_id = EXCLUDED.shift_id;
+      DELETE FROM schedule_slots WHERE user_id IN (SELECT user_id FROM r_match);
+      INSERT INTO schedule_slots (user_id, day, account_id)
+        SELECT m.user_id, d, a.id
+        FROM r_match m
+        CROSS JOIN unnest(m.accs) AS t(k)
+        JOIN r_acc ra ON ra.k = t.k
+        JOIN creator_accounts a ON lower(a.name) = lower(ra.name)
+        CROSS JOIN generate_series(0, 6) AS d
+        ON CONFLICT DO NOTHING;
+    `,
+    after: async (c) => {
+      const { rows } = await c.query(
+        `SELECT p FROM unnest('{pierre,ange,lady,riza,ley,rhea}'::text[]) p
+         WHERE NOT EXISTS (SELECT 1 FROM users u WHERE lower(u.username) = p OR lower(u.name) = p)`,
+      );
+      if (rows.length) console.warn(`Roster: no site account for ${rows.map((r) => r.p).join(", ")}, so not on the schedule yet`);
+      else console.log("Roster: all six chatters are on the schedule");
+    },
+  },
 ];
 
 async function main() {
@@ -189,6 +251,7 @@ async function main() {
       await client.query("ROLLBACK");
       throw e;
     }
+    if (m.after) await m.after(client);
   }
 
   // Make sure the configured admin account exists (created once; change its password later from the Admin page).
