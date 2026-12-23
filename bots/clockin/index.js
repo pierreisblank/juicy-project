@@ -9,6 +9,7 @@
 //   CHATTER_ROLE_ID – optional, only members with this role can clock in/out
 import { Client, Events, GatewayIntentBits, MessageFlags, SlashCommandBuilder, EmbedBuilder } from "discord.js";
 import pg from "pg";
+import { accountsForClockIn } from "./schedule.js";
 
 const TZ = "Asia/Manila";
 const RED = 0xfe0000;
@@ -98,7 +99,7 @@ function start() {
 
     try {
       // Only chatters whose Discord ID is saved on their Juicy Management account can use the bot.
-      const { rows: members } = await db.query(`SELECT name FROM users WHERE discord_id = $1`, [id]);
+      const { rows: members } = await db.query(`SELECT id, name FROM users WHERE discord_id = $1`, [id]);
       if (members[0]) {
         name = members[0].name;
       } else if (i.commandName === "clockin") {
@@ -118,7 +119,25 @@ function start() {
             .setColor(RED)
             .setDescription(`🟢 **${name}** clocked in at **${time(rows[0].clock_in)}**`)
             .setFooter({ text: "Philippine time · use /clockout when you're done" });
-          feed("success", `${name} clocked in`, `at ${time(rows[0].clock_in)} (PH time)`);
+          // Show the accounts they cover this shift, from the website's Schedule.
+          let plan = null;
+          try {
+            plan = await accountsForClockIn(db, members[0].id, new Date(rows[0].clock_in));
+          } catch (e) {
+            console.error("Schedule lookup failed:", e.message);
+          }
+          if (plan) {
+            embed.addFields(
+              {
+                name: `Accounts today (${plan.day})`,
+                value: plan.accounts.length ? plan.accounts.map((a) => `• ${a}`).join("\n") : "None on the schedule (day off?)",
+                inline: true,
+              },
+              { name: "Shift", value: plan.shift, inline: true },
+            );
+          }
+          const accText = plan?.accounts.length ? ` · ${plan.accounts.join(", ")}` : "";
+          feed("success", `${name} clocked in`, `at ${time(rows[0].clock_in)} (PH time)${accText}`);
           return i.reply({ embeds: [embed] });
         } catch (e) {
           if (e.code !== "23505") throw e; // 23505 = already has an open shift
