@@ -7,12 +7,12 @@
 //   DATABASE_URL    – the website's Postgres connection string (required)
 //   CHANNEL_IDS     – optional, comma-separated channel IDs where the commands are allowed
 //   CHATTER_ROLE_ID – optional, only members with this role can clock in/out
-import { Client, Events, GatewayIntentBits, MessageFlags, SlashCommandBuilder, EmbedBuilder } from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageFlags, SlashCommandBuilder } from "discord.js";
 import pg from "pg";
 import { accountsForClockIn } from "./schedule.js";
+import { clockInEmbed, clockOutEmbed } from "./look.js";
 
 const TZ = "Asia/Manila";
-const RED = 0xfe0000;
 const { DISCORD_TOKEN, DATABASE_URL } = process.env;
 const CHANNEL_IDS = (process.env.CHANNEL_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
 const CHATTER_ROLE_ID = (process.env.CHATTER_ROLE_ID || "").trim();
@@ -125,10 +125,6 @@ function start() {
             `INSERT INTO attendance (discord_id, discord_name, guild_id) VALUES ($1, $2, $3) RETURNING clock_in`,
             [id, name, i.guildId],
           );
-          const embed = new EmbedBuilder()
-            .setColor(RED)
-            .setDescription(`🟢 **${name}** clocked in at **${time(rows[0].clock_in)}**`)
-            .setFooter({ text: "Philippine time · use /clockout when you're done" });
           // Show the accounts they cover this shift, from the website's Schedule.
           let plan = null;
           try {
@@ -136,16 +132,7 @@ function start() {
           } catch (e) {
             console.error("Schedule lookup failed:", e.message);
           }
-          if (plan) {
-            embed.addFields(
-              {
-                name: `Accounts today (${plan.day})`,
-                value: plan.accounts.length ? plan.accounts.map((a) => `• ${a}`).join("\n") : "None on the schedule (day off?)",
-                inline: true,
-              },
-              { name: "Shift", value: plan.shift, inline: true },
-            );
-          }
+          const embed = clockInEmbed({ user: i.user, name, at: rows[0].clock_in, plan });
           const accText = plan?.accounts.length ? ` · ${plan.accounts.join(", ")}` : "";
           feed("success", `${name} clocked in`, `at ${time(rows[0].clock_in)} (PH time)${accText}`);
           return i.reply({ embeds: [embed] });
@@ -165,14 +152,7 @@ function start() {
       );
       if (!rows[0]) return fail("You're not clocked in. Use /clockin to start a shift.");
       const { clock_in, clock_out } = rows[0];
-      const embed = new EmbedBuilder()
-        .setColor(RED)
-        .setDescription(`🔴 **${name}** clocked out at **${time(clock_out)}**`)
-        .addFields(
-          { name: "Clocked in", value: dateTime(clock_in), inline: true },
-          { name: "Shift length", value: duration(new Date(clock_out) - new Date(clock_in)), inline: true },
-        )
-        .setFooter({ text: "Philippine time" });
+      const embed = clockOutEmbed({ user: i.user, name, clockIn: clock_in, clockOut: clock_out });
       feed("info", `${name} clocked out`, `at ${time(clock_out)} (PH time) · shift ${duration(new Date(clock_out) - new Date(clock_in))}`);
       return i.reply({ embeds: [embed] });
     } catch (e) {
